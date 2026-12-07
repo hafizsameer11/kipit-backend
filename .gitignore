@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .env
+*.local.txt
+docs/rmbn-onboarding-secrets.local.txt
 *.log
 .DS_Store
 prisma/*.db

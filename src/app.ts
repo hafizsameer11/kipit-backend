@@ -20,6 +20,7 @@ import { appConfigRouter } from "./routes/app-config.js";
 import { giftsRouter } from "./routes/gifts.js";
 import { chatRouter } from "./routes/chat.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { rmbnVaRouter } from "./routes/rmbn-va.js";
 import { runMaturityEngine } from "./jobs/maturity.js";
 import { runFlexBreakCredits } from "./jobs/flex-break.js";
 import { runKycVerificationJob } from "./jobs/kyc-verify.js";
@@ -31,7 +32,14 @@ import { runWalletReconJob } from "./jobs/wallet-recon.js";
 import { runDueMarketingCampaignsJob } from "./jobs/marketing-campaigns.js";
 import type { AuthRequest } from "./middleware/auth.js";
 import { requireAuth } from "./middleware/auth.js";
-import { env, monnifyUseMock, paystackUseMock, premblyUseMock, askAiLlmEnabled } from "./lib/env.js";
+import {
+  env,
+  monnifyUseMock,
+  paystackUseMock,
+  premblyUseMock,
+  askAiLlmEnabled,
+  rmbnVaConfigured,
+} from "./lib/env.js";
 import { requestContextMiddleware } from "./lib/request-context.js";
 
 export function createApp() {
@@ -100,6 +108,7 @@ export function createApp() {
       payments: {
         monnify: true,
         paystack: true,
+        rmbnVirtualAccount: rmbnVaConfigured(),
         mode: env.PAYMENTS_MODE,
         monnifyMock: monnifyUseMock(),
         paystackMock: paystackUseMock(),
@@ -127,6 +136,8 @@ export function createApp() {
   app.use("/v1/app/config", appConfigRouter);
   app.use("/v1/chat", chatRouter);
   app.use("/v1/gifts", giftsRouter);
+  /** RMBN VA — isolated; not used by wallet funding until switched on. */
+  app.use("/v1/rmbn", rmbnVaRouter);
   app.use("/v1/admin", adminRouter);
   app.use("/v1/admin", adminResourcesRouter);
   app.use("/v1/admin", adminConsoleRouter);
