@@ -963,6 +963,7 @@ adminRouter.get(
     const kyc = await getKycStatus(userId).catch(() => null);
     const profile = await prisma.kycProfile.findUnique({ where: { userId } });
     const lastActiveAt = lastSession?.lastActiveAt ?? user.updatedAt;
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: {
         id: user.id,
@@ -994,8 +995,8 @@ adminRouter.get(
         kyc,
         // Docs for admin viewing (not a blocking review status once NIN auto-approves Tier 2)
         kycDocuments: {
-          selfieUrl: profile?.selfieUrl ?? null,
-          addressDocUrl: profile?.addressDocUrl ?? null,
+          selfieUrl: signUploadUrl(profile?.selfieUrl),
+          addressDocUrl: signUploadUrl(profile?.addressDocUrl),
           addressStreet: user.addressStreet,
           addressCity: user.addressCity,
           addressState: user.addressState,
@@ -2132,13 +2133,14 @@ adminRouter.post(
       after: { kind: body.kind, url: saved.url },
     });
 
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: {
         kind: body.kind,
-        url: saved.url,
+        url: signUploadUrl(saved.url),
         status: profile.status,
-        selfieUrl: profile.selfieUrl,
-        addressDocUrl: profile.addressDocUrl,
+        selfieUrl: signUploadUrl(profile.selfieUrl),
+        addressDocUrl: signUploadUrl(profile.addressDocUrl),
       },
     });
   }),
@@ -2231,6 +2233,7 @@ adminRouter.get(
       include: { user: true },
       orderBy: { updatedAt: "asc" },
     });
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: rows.map((r) => ({
         userId: r.userId,
@@ -2240,8 +2243,8 @@ adminRouter.get(
         updatedAt: r.updatedAt,
         hasSelfie: Boolean(r.selfieUrl),
         hasAddressDoc: Boolean(r.addressDocUrl),
-        selfieUrl: r.selfieUrl,
-        addressDocUrl: r.addressDocUrl,
+        selfieUrl: signUploadUrl(r.selfieUrl),
+        addressDocUrl: signUploadUrl(r.addressDocUrl),
         ninProviderStatus: r.ninProviderStatus,
         bvnProviderStatus: r.bvnProviderStatus,
         tierTarget: r.nin ? 2 : 1,
@@ -3027,6 +3030,7 @@ adminRouter.get(
       orderBy: { updatedAt: "desc" },
       take: 100,
     });
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: rows.map((t) => ({
         id: t.id,
@@ -3035,7 +3039,7 @@ adminRouter.get(
         body: t.body,
         status: t.status,
         priority: t.priority || "normal",
-        attachmentUrl: t.attachmentUrl,
+        attachmentUrl: signUploadUrl(t.attachmentUrl),
         attachmentName: t.attachmentName,
         assigneeAdminId: t.assigneeAdminId,
         assignee: t.assigneeAdmin
@@ -3147,10 +3151,17 @@ adminRouter.patch(
     }
 
     const replyText = (body.reply ?? body.adminNote)?.trim();
-    const attachmentUrl = body.attachmentUrl?.trim();
+    let attachmentUrl = body.attachmentUrl?.trim();
     const attachmentName = body.attachmentName?.trim() || undefined;
-    if (attachmentUrl && !attachmentUrl.includes(`/uploads/support/${existing.userId}/`)) {
-      throw new AppError(400, "Invalid attachment. Upload the file again.", "UPLOAD_INVALID");
+    if (attachmentUrl) {
+      const { canonicalizeStoredUploadUrl, uploadsRelativePathFromUrl } = await import(
+        "../lib/signed-media.js"
+      );
+      const relative = uploadsRelativePathFromUrl(attachmentUrl);
+      if (!relative?.startsWith(`support/${existing.userId}/`)) {
+        throw new AppError(400, "Invalid attachment. Upload the file again.", "UPLOAD_INVALID");
+      }
+      attachmentUrl = canonicalizeStoredUploadUrl(attachmentUrl);
     }
     if (attachmentUrl && !replyText) {
       throw new AppError(400, "Add a short reply with the attachment.", "REPLY_REQUIRED");
@@ -3242,6 +3253,7 @@ adminRouter.patch(
         assigneeName: row.assigneeAdmin?.name ?? null,
       },
     });
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: {
         id: row.id,
@@ -3249,7 +3261,7 @@ adminRouter.patch(
         priority: row.priority,
         subject: row.subject,
         body: row.body,
-        attachmentUrl: row.attachmentUrl,
+        attachmentUrl: signUploadUrl(row.attachmentUrl),
         attachmentName: row.attachmentName,
         assigneeAdminId: row.assigneeAdminId,
         assignee: row.assigneeAdmin
@@ -3259,7 +3271,7 @@ adminRouter.patch(
           id: m.id,
           author: m.author,
           body: m.body,
-          attachmentUrl: m.attachmentUrl,
+          attachmentUrl: signUploadUrl(m.attachmentUrl),
           attachmentName: m.attachmentName,
           createdAt: m.createdAt,
         })),

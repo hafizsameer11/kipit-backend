@@ -683,7 +683,8 @@ settingsRouter.post(
       if (!isOwnSupportUploadUrl(req.userId!, body.attachmentUrl)) {
         throw new AppError(400, "Invalid attachment. Upload the file again.", "UPLOAD_INVALID");
       }
-      attachmentUrl = body.attachmentUrl.trim();
+      const { canonicalizeStoredUploadUrl } = await import("../lib/signed-media.js");
+      attachmentUrl = canonicalizeStoredUploadUrl(body.attachmentUrl);
       attachmentName = body.attachmentName?.trim() || "attachment.jpg";
     }
 
@@ -712,13 +713,14 @@ settingsRouter.post(
       href: `/settings/help/tickets/${ticket.id}`,
       pushKind: "security",
     }).catch(() => undefined);
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.status(201).json({
       data: {
         id: ticket.id,
         status: ticket.status,
         category: ticket.category,
         subject: ticket.subject,
-        attachmentUrl: ticket.attachmentUrl,
+        attachmentUrl: signUploadUrl(ticket.attachmentUrl),
         attachmentName: ticket.attachmentName,
         createdAt: ticket.createdAt,
       },
@@ -735,6 +737,7 @@ settingsRouter.get(
       orderBy: { createdAt: "desc" },
       take: 50,
     });
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: rows.map((t) => ({
         id: t.id,
@@ -742,7 +745,7 @@ settingsRouter.get(
         subject: t.subject,
         body: t.body,
         status: t.status,
-        attachmentUrl: t.attachmentUrl,
+        attachmentUrl: signUploadUrl(t.attachmentUrl),
         attachmentName: t.attachmentName,
         createdAt: t.createdAt,
         updatedAt: t.updatedAt,
@@ -761,6 +764,7 @@ settingsRouter.get(
     });
     if (!ticket) throw new AppError(404, "Ticket not found", "NOT_FOUND");
 
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     const messages =
       ticket.messages.length > 0
         ? ticket.messages
@@ -782,7 +786,7 @@ settingsRouter.get(
         subject: ticket.subject,
         body: ticket.body,
         status: ticket.status,
-        attachmentUrl: ticket.attachmentUrl,
+        attachmentUrl: signUploadUrl(ticket.attachmentUrl),
         attachmentName: ticket.attachmentName,
         createdAt: ticket.createdAt,
         updatedAt: ticket.updatedAt,
@@ -790,7 +794,9 @@ settingsRouter.get(
           id: m.id,
           author: m.author,
           body: m.body,
-          attachmentUrl: "attachmentUrl" in m ? m.attachmentUrl : null,
+          attachmentUrl: signUploadUrl(
+            "attachmentUrl" in m ? (m.attachmentUrl as string | null) : null,
+          ),
           attachmentName: "attachmentName" in m ? m.attachmentName : null,
           createdAt: m.createdAt,
         })),
@@ -828,7 +834,8 @@ settingsRouter.post(
       if (!isOwnSupportUploadUrl(req.userId!, body.attachmentUrl)) {
         throw new AppError(400, "Invalid attachment. Upload the file again.", "UPLOAD_INVALID");
       }
-      attachmentUrl = body.attachmentUrl.trim();
+      const { canonicalizeStoredUploadUrl } = await import("../lib/signed-media.js");
+      attachmentUrl = canonicalizeStoredUploadUrl(body.attachmentUrl);
       attachmentName = body.attachmentName?.trim() || "attachment.jpg";
     }
 
@@ -866,12 +873,13 @@ settingsRouter.post(
       },
     });
 
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.status(201).json({
       data: {
         id: message.id,
         author: message.author,
         body: message.body,
-        attachmentUrl: message.attachmentUrl,
+        attachmentUrl: signUploadUrl(message.attachmentUrl),
         attachmentName: message.attachmentName,
         createdAt: message.createdAt,
       },

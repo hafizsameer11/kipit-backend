@@ -121,7 +121,8 @@ export function isOwnSupportUploadUrl(userId: string, value: string): boolean {
   const v = value.trim();
   if (!v) return false;
   const marker = `/uploads/support/${userId}/`;
-  return v.includes(marker);
+  const mediaMarker = `/v1/media/support/${userId}/`;
+  return v.includes(marker) || v.includes(mediaMarker);
 }
 
 /** Reject local device paths that were incorrectly stored as "uploads". */
@@ -132,7 +133,7 @@ export function isStoredUploadUrl(value: string): boolean {
   if (/^content:\/\//i.test(v)) return false;
   if (/^ph:\/\//i.test(v)) return false;
   if (v.startsWith("/uploads/")) return true;
-  if (v.includes("/uploads/kyc/")) return true;
-  if (v.includes("/uploads/support/")) return true;
+  if (v.includes("/uploads/kyc/") || v.includes("/uploads/support/")) return true;
+  if (v.includes("/v1/media/kyc/") || v.includes("/v1/media/support/")) return true;
   return /^https?:\/\//i.test(v);
 }

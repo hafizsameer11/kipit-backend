@@ -420,6 +420,7 @@ adminResourcesRouter.get(
       orderBy: { updatedAt: "desc" },
       take: 100,
     });
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: rows.map((t) => ({
         id: t.id,
@@ -428,7 +429,7 @@ adminResourcesRouter.get(
         body: t.body,
         status: t.status,
         priority: t.priority || "normal",
-        attachmentUrl: t.attachmentUrl,
+        attachmentUrl: signUploadUrl(t.attachmentUrl),
         attachmentName: t.attachmentName,
         assigneeAdminId: t.assigneeAdminId,
         assignee: t.assigneeAdmin
@@ -440,7 +441,7 @@ adminResourcesRouter.get(
           id: m.id,
           author: m.author,
           body: m.body,
-          attachmentUrl: m.attachmentUrl,
+          attachmentUrl: signUploadUrl(m.attachmentUrl),
           attachmentName: m.attachmentName,
           createdAt: m.createdAt,
         })),
@@ -467,6 +468,7 @@ adminResourcesRouter.get(
       },
     });
     if (!row) throw new AppError(404, "Ticket not found", "NOT_FOUND");
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     const messages =
       row.messages.length > 0
         ? row.messages
@@ -488,7 +490,7 @@ adminResourcesRouter.get(
         body: row.body,
         status: row.status,
         priority: row.priority || "normal",
-        attachmentUrl: row.attachmentUrl,
+        attachmentUrl: signUploadUrl(row.attachmentUrl),
         attachmentName: row.attachmentName,
         assigneeAdminId: row.assigneeAdminId,
         assignee: row.assigneeAdmin
@@ -500,7 +502,7 @@ adminResourcesRouter.get(
           id: m.id,
           author: m.author,
           body: m.body,
-          attachmentUrl: m.attachmentUrl,
+          attachmentUrl: signUploadUrl(m.attachmentUrl),
           attachmentName: m.attachmentName,
           createdAt: m.createdAt,
         })),
@@ -564,10 +566,17 @@ adminResourcesRouter.patch(
     if (!existing) throw new AppError(404, "Ticket not found", "NOT_FOUND");
 
     const replyText = (body.reply ?? body.adminNote)?.trim();
-    const attachmentUrl = body.attachmentUrl?.trim();
+    let attachmentUrl = body.attachmentUrl?.trim();
     const attachmentName = body.attachmentName?.trim() || undefined;
-    if (attachmentUrl && !attachmentUrl.includes(`/uploads/support/${existing.userId}/`)) {
-      throw new AppError(400, "Invalid attachment. Upload the file again.", "UPLOAD_INVALID");
+    if (attachmentUrl) {
+      const { canonicalizeStoredUploadUrl, uploadsRelativePathFromUrl } = await import(
+        "../lib/signed-media.js"
+      );
+      const relative = uploadsRelativePathFromUrl(attachmentUrl);
+      if (!relative?.startsWith(`support/${existing.userId}/`)) {
+        throw new AppError(400, "Invalid attachment. Upload the file again.", "UPLOAD_INVALID");
+      }
+      attachmentUrl = canonicalizeStoredUploadUrl(attachmentUrl);
     }
     if (!replyText && !attachmentUrl) {
       // status-only update allowed
@@ -622,6 +631,7 @@ adminResourcesRouter.patch(
       entityId: row.id,
       after: { status: row.status, priority: row.priority, replied: Boolean(replyText) },
     });
+    const { signUploadUrl } = await import("../lib/signed-media.js");
     res.json({
       data: {
         id: row.id,
@@ -629,13 +639,13 @@ adminResourcesRouter.patch(
         priority: row.priority,
         subject: row.subject,
         body: row.body,
-        attachmentUrl: row.attachmentUrl,
+        attachmentUrl: signUploadUrl(row.attachmentUrl),
         attachmentName: row.attachmentName,
         messages: row.messages.map((m) => ({
           id: m.id,
           author: m.author,
           body: m.body,
-          attachmentUrl: m.attachmentUrl,
+          attachmentUrl: signUploadUrl(m.attachmentUrl),
           attachmentName: m.attachmentName,
           createdAt: m.createdAt,
         })),

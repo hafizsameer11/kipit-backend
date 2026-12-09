@@ -195,6 +195,9 @@ export async function submitTier2(input: {
   }
   // Temporarily accept legacy local device URIs (file://, content://, etc.) so older
   // app builds can still submit Tier 2. New builds upload via POST /v1/kyc/documents.
+  const { canonicalizeStoredUploadUrl } = await import("../lib/signed-media.js");
+  const selfieUrl = canonicalizeStoredUploadUrl(input.selfieUri);
+  const addressDocUrl = canonicalizeStoredUploadUrl(input.addressDocUri);
 
   await prisma.$transaction([
     prisma.user.update({
@@ -217,8 +220,8 @@ export async function submitTier2(input: {
         ninName: null,
         ninMatchScore: null,
         livenessPassed: false,
-        addressDocUrl: input.addressDocUri.trim(),
-        selfieUrl: input.selfieUri.trim(),
+        addressDocUrl,
+        selfieUrl,
         status: "PENDING_REVIEW",
         provider: "prembly",
         ninProviderStatus: "PENDING",
@@ -231,8 +234,8 @@ export async function submitTier2(input: {
         ninName: null,
         ninMatchScore: null,
         livenessPassed: false,
-        addressDocUrl: input.addressDocUri.trim(),
-        selfieUrl: input.selfieUri.trim(),
+        addressDocUrl,
+        selfieUrl,
         status: "PENDING_REVIEW",
         provider: "prembly",
         ninProviderStatus: "PENDING",

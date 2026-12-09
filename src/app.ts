@@ -21,6 +21,7 @@ import { giftsRouter } from "./routes/gifts.js";
 import { chatRouter } from "./routes/chat.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 import { rmbnVaRouter } from "./routes/rmbn-va.js";
+import { mediaRouter } from "./routes/media.js";
 import { runMaturityEngine } from "./jobs/maturity.js";
 import { runFlexBreakCredits } from "./jobs/flex-break.js";
 import { runKycVerificationJob } from "./jobs/kyc-verify.js";
@@ -78,8 +79,20 @@ export function createApp() {
   app.use(express.json({ limit: "12mb" }));
   app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 
-  // KYC document files (opaque paths under uploads/kyc/…).
-  // Cross-origin: helmet defaults are fine; CORS already allows reading from the app.
+  // Public static only for non-PII uploads (e.g. product docs).
+  // KYC + support files require short-lived signed URLs via /v1/media/...
+  app.use("/uploads", (req, res, next) => {
+    const rel = req.path.replace(/^\/+/, "");
+    if (rel.startsWith("kyc/") || rel.startsWith("support/")) {
+      return res.status(404).json({
+        error: {
+          message: "Not found",
+          code: "NOT_FOUND",
+        },
+      });
+    }
+    next();
+  });
   app.use(
     "/uploads",
     express.static(path.resolve(process.cwd(), "uploads"), {
@@ -127,6 +140,7 @@ export function createApp() {
     });
   });
 
+  app.use("/v1/media", mediaRouter);
   app.use("/v1/auth", authRouter);
   app.use("/v1/wallet", walletRouter);
   app.use("/v1/me", meRouter);
