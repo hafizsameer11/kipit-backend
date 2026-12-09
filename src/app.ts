@@ -45,6 +45,9 @@ import { requestContextMiddleware } from "./lib/request-context.js";
 export function createApp() {
   const app = express();
 
+  // Accurate client IP behind nginx / load balancer (used by auth rate limits).
+  app.set("trust proxy", 1);
+
   // Allow admin/web apps on other origins to embed /uploads images (ticket attachments, KYC).
   app.use(
     helmet({

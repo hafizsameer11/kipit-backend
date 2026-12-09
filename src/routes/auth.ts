@@ -4,6 +4,11 @@ import { asyncHandler } from "../lib/errors.js";
 import type { AuthRequest } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 import {
+  bodyEmailKey,
+  bodyTargetKey,
+  rateLimit,
+} from "../middleware/rate-limit.js";
+import {
   createSession,
   loginWithGoogleIdToken,
   loginWithPassword,
@@ -22,6 +27,42 @@ import { getWalletBalanceKobo } from "../services/ledger.js";
 import { koboToNaira } from "../lib/crypto.js";
 
 export const authRouter = Router();
+
+const limitLogin = rateLimit({
+  prefix: "auth:login",
+  limit: 20,
+  windowSec: 15 * 60,
+  accountKey: bodyEmailKey,
+});
+const limitOtpRequest = rateLimit({
+  prefix: "auth:otp-request",
+  limit: 8,
+  windowSec: 15 * 60,
+  accountKey: bodyTargetKey,
+});
+const limitOtpVerify = rateLimit({
+  prefix: "auth:otp-verify",
+  limit: 30,
+  windowSec: 15 * 60,
+  accountKey: bodyTargetKey,
+});
+const limitPasswordReset = rateLimit({
+  prefix: "auth:password-reset",
+  limit: 8,
+  windowSec: 15 * 60,
+  accountKey: bodyTargetKey,
+});
+const limitRegister = rateLimit({
+  prefix: "auth:register",
+  limit: 10,
+  windowSec: 60 * 60,
+  accountKey: bodyEmailKey,
+});
+const limitGoogle = rateLimit({
+  prefix: "auth:google",
+  limit: 20,
+  windowSec: 15 * 60,
+});
 
 authRouter.post(
   "/funnel",
@@ -44,6 +85,7 @@ authRouter.post(
 
 authRouter.post(
   "/register",
+  limitRegister,
   asyncHandler(async (req, res) => {
     const body = z
       .object({
@@ -86,6 +128,7 @@ authRouter.post(
 
 authRouter.post(
   "/otp/request",
+  limitOtpRequest,
   asyncHandler(async (req, res) => {
     const body = z
       .object({
@@ -105,6 +148,7 @@ authRouter.post(
 
 authRouter.post(
   "/otp/verify",
+  limitOtpVerify,
   asyncHandler(async (req, res) => {
     const body = z
       .object({
@@ -165,6 +209,7 @@ authRouter.get(
 
 authRouter.post(
   "/google",
+  limitGoogle,
   asyncHandler(async (req, res) => {
     const body = z
       .object({
@@ -186,6 +231,7 @@ authRouter.post(
 
 authRouter.post(
   "/login",
+  limitLogin,
   asyncHandler(async (req, res) => {
     const body = z
       .object({
@@ -216,6 +262,7 @@ authRouter.post(
 
 authRouter.post(
   "/password/reset",
+  limitPasswordReset,
   asyncHandler(async (req, res) => {
     const body = z
       .object({

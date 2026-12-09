@@ -21,7 +21,25 @@ import {
   canViewAum,
   type AdminRequest,
 } from "../middleware/admin.js";
+import { bodyEmailKey, rateLimit } from "../middleware/rate-limit.js";
 import { buildMaturityTracker } from "../services/maturity-tracker.js";
+
+const limitAdminLogin = rateLimit({
+  prefix: "admin:login",
+  limit: 15,
+  windowSec: 15 * 60,
+  accountKey: bodyEmailKey,
+});
+const limitAdminMfa = rateLimit({
+  prefix: "admin:login-mfa",
+  limit: 20,
+  windowSec: 15 * 60,
+});
+const limitAdminOtpResend = rateLimit({
+  prefix: "admin:login-otp-resend",
+  limit: 5,
+  windowSec: 15 * 60,
+});
 
 /** True SUPER role only — GLOBAL is not treated as super for privileged overrides. */
 function assertSuperAdmin(req: AdminRequest) {
@@ -206,6 +224,7 @@ export const adminRouter = Router();
 
 adminRouter.post(
   "/login",
+  limitAdminLogin,
   asyncHandler(async (req, res) => {
     const body = z
       .object({ email: z.string().email(), password: z.string().min(1) })
@@ -268,6 +287,7 @@ adminRouter.post(
 
 adminRouter.post(
   "/login/otp",
+  limitAdminMfa,
   asyncHandler(async (req, res) => {
     const body = z
       .object({
@@ -345,6 +365,7 @@ adminRouter.post(
 
 adminRouter.post(
   "/login/otp/resend",
+  limitAdminOtpResend,
   asyncHandler(async (req, res) => {
     const body = z.object({ mfaToken: z.string().min(10) }).parse(req.body);
     let payload: { sub?: string; typ?: string; email?: string; method?: string };
