@@ -31,23 +31,45 @@ function normalizeAccount(raw: string | undefined): string | undefined {
   return v.slice(0, 180);
 }
 
+const REDIS_TIMEOUT_MS = 250;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("RATE_LIMIT_REDIS_TIMEOUT")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 async function hit(key: string, limit: number, windowSec: number): Promise<{
   allowed: boolean;
   count: number;
   retryAfterSec: number;
 }> {
-  const count = await redis.incr(key);
-  if (count === 1) {
-    await redis.expire(key, windowSec);
+  // Never block auth if Redis is reconnecting / offline.
+  if (redis.status !== "ready") {
+    throw new Error(`RATE_LIMIT_REDIS_${redis.status}`);
   }
-  const ttl = await redis.ttl(key);
+  const count = await withTimeout(redis.incr(key), REDIS_TIMEOUT_MS);
+  if (count === 1) {
+    await withTimeout(redis.expire(key, windowSec), REDIS_TIMEOUT_MS);
+  }
+  const ttl = await withTimeout(redis.ttl(key), REDIS_TIMEOUT_MS);
   const retryAfterSec = ttl > 0 ? ttl : windowSec;
   return { allowed: count <= limit, count, retryAfterSec };
 }
 
 /**
- * Redis sliding fixed-window limiter.
- * Fails open if Redis is unavailable (auth still has PIN/OTP/login locks).
+ * Redis fixed-window limiter.
+ * Fails open if Redis is down, reconnecting, or slow (auth must stay available).
  */
 export function rateLimit(opts: RateLimitOptions) {
   return async (req: Request, res: Response, next: NextFunction) => {
